@@ -1,0 +1,9 @@
+{
+  "admin_password": {
+    "description": "管理员密码",
+    "type": "string",
+    "hint": "用于验证管理员指令的密码，首次使用或为空时默认为 4dM1n",
+    "default": "4dM1n",
+    "invisible": false
+  }
+}

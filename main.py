@@ -11,6 +11,7 @@ import tempfile
 import time
 import sys
 import aiohttp
+from pathlib import Path
 
 PLUGIN_DIR = os.path.dirname(os.path.abspath(__file__))
 SESSIONS_FILE = os.path.join(PLUGIN_DIR, "sessions.json")
@@ -143,13 +144,14 @@ class PhiToolPlugin(Star):
             logger.error(f"[phiTool] unbind 执行失败: {str(e)}", exc_info=True)
             yield event.plain_result(f"解绑过程中发生错误: {str(e)}")
 
-    @filter.command("phgr")
+    @filter.command("rks")
     async def phgr(self, event: AstrMessageEvent):
-        """获取用户的 Best27 数据并输出 JSON 文件"""
+        """获取用户的 B27 成绩图"""
         user_id = event.get_sender_id()
         platform = event.get_platform_id()
         logger.info(f"[phiTool] 用户 {user_id} ({platform}) 发起查分请求")
 
+        png_path = None
         json_path = None
         try:
             session_token = await self._get_session_token(user_id)
@@ -159,40 +161,67 @@ class PhiToolPlugin(Star):
                 return
 
             logger.info(f"[phiTool] 正在获取用户 {user_id} 的游戏数据...")
-            
-            b27_data = await self._fetch_b27_data(session_token)
-            if not b27_data:
-                logger.error(f"[phiTool] 获取用户 {user_id} 的 B27 数据失败")
+
+            yield event.plain_result("正在为您生成 B27 成绩图，请稍候...")
+
+            data = await self._fetch_all_data(session_token)
+            if not data:
+                logger.error(f"[phiTool] 获取用户 {user_id} 的游戏数据失败")
                 yield event.plain_result("获取游戏数据失败，请稍后重试")
                 return
 
-            temp_dir = os.path.join(PLUGIN_DIR, "temp")
-            os.makedirs(temp_dir, exist_ok=True)
-            
-            json_path = os.path.join(temp_dir, f"b27_{user_id}.json")
+            sys.path.insert(0, PLUGIN_DIR)
+            from b27_data_assembler import assemble_b27_template_data_from_objects
+            from b27_renderer import render_b27_image
+
+            templates_dir = Path(PLUGIN_DIR) / "templates"
+            static_dir = Path(PLUGIN_DIR) / "static"
+
+            song_dir = self._get_illustration_blur_dir()
+            avatar_dir = self._get_avatar_dir()
+            img_dir = static_dir / "img"
+            difficulty_path = Path(PLUGIN_DIR) / "phiTool" / "difficulty.tsv"
+            metadata_dir = self._get_metadata_dir()
+
+            template_data = assemble_b27_template_data_from_objects(
+                data["b27_data"],
+                data["summary"],
+                data["player_id"],
+                data["full_save"],
+                song_dir,
+                avatar_dir,
+                img_dir,
+                difficulty_path,
+                metadata_dir,
+            )
+
+            temp_dir = Path(PLUGIN_DIR) / "temp"
+            temp_dir.mkdir(parents=True, exist_ok=True)
+            png_path = str(temp_dir / f"b27_{user_id}.png")
+            json_path = str(temp_dir / f"b27_{user_id}.json")
+
             with open(json_path, 'w', encoding='utf-8') as f:
-                json.dump(b27_data, f, ensure_ascii=False, indent=2)
-            
-            logger.info(f"[phiTool] B27 数据已保存到: {json_path}")
-            
-            import astrbot.api.message_components as Comp
-            chain = [
-                Comp.Plain("您的 Best27 数据已生成"),
-                Comp.File(file=json_path, name=f"b27_{user_id}.json")
-            ]
-            yield event.chain_result(chain)
+                json.dump(data["b27_data"], f, ensure_ascii=False, indent=2)
+
+            logger.info(f"[phiTool] 正在渲染成绩图...")
+            await render_b27_image(template_data, templates_dir, static_dir, avatar_dir, song_dir, png_path)
+            logger.info(f"[phiTool] 成绩图已生成: {png_path}")
+
+            yield event.plain_result("您的 B27 成绩图已生成")
+            yield event.image_result(png_path)
 
         except Exception as e:
             logger.error(f"[phiTool] phgr 执行失败: {str(e)}", exc_info=True)
             yield event.plain_result(f"查分过程中发生错误: {str(e)}")
         finally:
-            if json_path and os.path.exists(json_path):
-                await asyncio.sleep(5)
-                try:
-                    os.remove(json_path)
-                    logger.debug(f"[phiTool] 临时 JSON 文件已删除: {json_path}")
-                except Exception as e:
-                    logger.warning(f"[phiTool] 删除临时文件失败: {e}")
+            for path in [png_path, json_path]:
+                if path and os.path.exists(path):
+                    await asyncio.sleep(5)
+                    try:
+                        os.remove(path)
+                        logger.debug(f"[phiTool] 临时文件已删除: {path}")
+                    except Exception as e:
+                        logger.warning(f"[phiTool] 删除临时文件失败: {e}")
 
     @filter.command("phiadmin")
     async def phiadmin(self, event: AstrMessageEvent):
@@ -657,22 +686,48 @@ PhiTool 管理员命令帮助：
             logger.error(f"[phiTool] 获取 sessionToken 失败: {e}")
             return None
 
-    async def _fetch_b27_data(self, session_token):
-        """获取用户的 Best27 数据"""
+    async def _fetch_all_data(self, session_token):
+        """获取所有游戏数据（b27、summary、player_id、full_save）"""
         sys.path.insert(0, os.path.join(PLUGIN_DIR, "phiTool", "script-py"))
         from PhigrosLibrary import B19Class
-        
+
         difficulty_path = os.path.join(PLUGIN_DIR, "phiTool", "difficulty.tsv")
-        
+
         async with aiohttp.ClientSession() as session:
             b19 = B19Class(session)
             b19.read_difficulty(difficulty_path)
-            
+
             summary = await b19.get_summary(session_token)
             url = summary["url"]
-            
-            b27 = await b19.get_b27(url)
-            return b27
+
+            b27_data = await b19.get_b27(url)
+            player_id = await b19.get_playerId(session_token)
+            full_save = await b19.get_full_save(url)
+
+            return {
+                "b27_data": b27_data,
+                "summary": summary,
+                "player_id": player_id,
+                "full_save": full_save,
+            }
+
+    def _get_illustration_blur_dir(self):
+        """获取曲绘模糊图目录路径"""
+        sys.path.insert(0, os.path.join(PLUGIN_DIR, "phiTool", "script-py"))
+        from main import ILLUSTRATION_BLUR_DIR
+        return Path(ILLUSTRATION_BLUR_DIR)
+
+    def _get_avatar_dir(self):
+        """获取头像目录路径"""
+        sys.path.insert(0, os.path.join(PLUGIN_DIR, "phiTool", "script-py"))
+        from main import AVATAR_DIR
+        return Path(AVATAR_DIR)
+
+    def _get_metadata_dir(self):
+        """获取元数据目录路径（包含 tmp.tsv）"""
+        sys.path.insert(0, os.path.join(PLUGIN_DIR, "phiTool", "script-py"))
+        from main import OUTPUT_DIR
+        return Path(OUTPUT_DIR) / "metadata"
 
     async def terminate(self):
         """插件销毁方法"""

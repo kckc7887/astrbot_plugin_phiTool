@@ -6,7 +6,10 @@ AstrBot 插件，用于管理 Phigros 游戏数据、进行查分等操作。
 
 - **账号绑定**：通过 TapTap 二维码登录绑定 Phigros 账号
 - **账号解绑**：解除已绑定的 Phigros 账号
-- **资源管理**：从 TapTap 下载并提取游戏资源（头像、曲绘、铺面等）
+- **资源管理**：从 TapTap 下载并提取游戏资源（头像、曲绘、谱面等）
+- **B27 成绩图**：生成 Phi3 + B27 共 30 首歌曲的成绩图
+- **推分建议**：基于目标 RKS 提升，智能推荐 15 首可推分曲目
+- **自定义背景**：使用玩家存档中的背景曲绘作为成绩图背景
 - **管理员功能**：提供资源更新、用户管理等管理命令
 
 ## 安装与配置
@@ -15,6 +18,14 @@ AstrBot 插件，用于管理 Phigros 游戏数据、进行查分等操作。
 
 ```bash
 pip install -r requirements.txt
+```
+
+### Playwright 浏览器内核安装
+
+成绩图渲染依赖 Playwright Chromium，首次使用需安装：
+
+```bash
+playwright install chromium
 ```
 
 ### 配置说明
@@ -29,7 +40,7 @@ pip install -r requirements.txt
 | --------- | ----------------------------- |
 | `/bindqr` | 获取 TapTap 登录二维码，绑定 Phigros 账号 |
 | `/unbind` | 解除 Phigros 账号绑定               |
-| `/phgr`   | 获取用户的 Best27 数据并输出 JSON 文件    |
+| `/rks`    | 获取用户的 Best27 数据并输出成绩图         |
 
 ### 管理员命令
 
@@ -53,6 +64,42 @@ pip install -r requirements.txt
 
 这会从 TapTap 下载最新版本的 Phigros APK 并提取游戏资源。
 
+## 成绩图功能说明
+
+### 渲染引擎
+
+- **模板引擎**：Jinja2（从 art-template 迁移）
+- **渲染引擎**：Playwright Chromium 无头浏览器
+- **输出格式**：PNG 图片
+
+### 成绩计算
+
+- **Phi3**：前 3 首满分（1000000 分）歌曲
+- **B27**：除去 Phi3 后 RKS 最高的 27 首歌曲
+- **总 RKS**：30 首歌曲的平均 RKS 值
+
+### 推分建议系统
+
+基于 `phiTool/recommend.py` 生成前 15 首推分曲目：
+
+| 标志 | 含义 | 颜色 |
+| ---- | ---- | ---- |
+| ▲ | 排名前 3 | 红色 |
+| ● | 排名 4-8 | 紫色 |
+| ▼ | 排名 9-15 | 蓝色 |
+| ★ 已收歌 | 满分曲目 | 金色 |
+| 无法推分 | 不可推分 | 灰色 |
+
+### 头像映射
+
+通过 phiTool 自动生成的 `tmp.tsv` 元数据文件，将云存档中的头像 ID 自动映射为 Unity 资源文件名。
+
+### 背景系统
+
+使用玩家存档 `full_save.json` 中 `user.background` 字段作为自定义背景，自动处理：
+- 去除末尾谱面编号（如 `.0`）
+- 特殊曲绘名称映射
+
 ## 项目结构
 
 ```
@@ -62,6 +109,13 @@ astrbot_plugin_phiTool/
 ├── requirements.txt     # 依赖配置
 ├── _conf_schema.json    # 插件配置schema
 ├── sessions.json        # 用户会话存储（自动生成）
+├── b27_data_assembler.py # B27 数据组装
+├── b27_renderer.py      # B27 成绩图渲染
+├── templates/           # Jinja2 模板
+│   ├── b19/             # B27 成绩图模板
+│   └── common/          # 公共样式和布局
+├── static/              # 静态资源
+│   └── img/             # 图标、评分图片等
 └── phiTool/             # PhiTool 工具库
     ├── script-py/       # 核心脚本
     │   ├── main.py       # CLI 主程序
@@ -83,10 +137,27 @@ astrbot_plugin_phiTool/
 
 - **用户会话**：存储在 `sessions.json`，按用户 ID 保存 sessionToken
 - **游戏资源**：提取后存储在 `phiTool/output/` 目录
+- **头像映射**：`phiTool/output/metadata/tmp.tsv` 自动生成
 
 ### 外部服务
 
 - **TapTap API**：用于获取游戏下载链接和用户登录
+
+### 数据源
+
+| 文件 | 内容 |
+| ---- | ---- |
+| `b27.json` | phi 数组（满分曲）和 best 数组（B27） |
+| `summary.json` | rankingScore、challengeModeRank 等汇总数据 |
+| `player_id.json` | 玩家昵称 |
+| `full_save.json` | 完整存档（gameRecord、user.avatar、user.background、gameProgress.money） |
+
+## 致谢
+
+本项目借鉴并参考了以下开源项目：
+
+- **[phiTool](https://github.com/kckc7887/phiTool)** — Phigros 游戏数据管理命令行工具（存档解析、RKS 计算、推分推荐、资源提取等核心算法）
+- **[phi-plugin](https://github.com/Catrong/phi-plugin)** — Yunzai-Bot Phigros 查询插件（成绩图 HTML/CSS 模板设计）
 
 ## 许可证
 

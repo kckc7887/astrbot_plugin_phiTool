@@ -18,6 +18,14 @@ phigros/
 # 临时文件
 *.tmp
 *.temp
+test_*.py
+test_*.png
+*render*.png
+
+# 测试目录
+test/
+tests/
+screenshots/
 
 # 编辑器配置
 .vscode/

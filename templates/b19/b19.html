@@ -1,0 +1,233 @@
+{% extends "common/layout/default.html" %}
+
+{% block css %}
+<style>
+{{ b19_css | safe }}
+</style>
+{% endblock %}
+
+{% block main %}
+
+<div class="title">
+    <div class="playerInfo">
+        <div class="blackBlock clip-box"></div>
+        <div class="avatar clip-box">
+            <img src="{{ avatar_path }}" alt="{{ avatar_id }}">
+        </div>
+        <div class="playerId">
+            <p name="pvis">{{ player_id }}</p>
+        </div>
+        <div class="rks clip-box">
+            <p>{{ rks }}</p>
+        </div>
+        <div class="clgBox">
+            <div class="Challenge">
+            <img src="{{ challenge_icon_path }}" alt="Challenge">
+            <p>{{ challenge_mode_rank }}</p>
+            </div>
+        </div>
+        <div class="date">
+            <p>{{ date }}</p>
+        </div>
+        <div class="dataBox clip-box">
+            <img src="{{ data_icon_path }}" alt="data">
+            <p>{{ data_info }}</p>
+        </div>
+        {% if sp_info %}
+        <div class="spInfoBox">
+            {% for v in sp_info %}
+            <div class="spInfo colorful-background clip-box">
+                <p>{{ v }}</p>
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+    </div>
+    <div class="recordInfo clip-box">
+        <div class="whiteLine clip-box"></div>
+        <div class="sheet">
+            <div class="row">
+                <div class="poz">
+                    <p>\</p>
+                </div>
+                {% for s in stats %}
+                <div class="poz">
+                    <p>{{ s.title }}</p>
+                </div>
+                {% endfor %}
+            </div>
+            <div class="row">
+                <div class="poz">
+                    <p>C</p>
+                </div>
+                {% for s in stats %}
+                <div class="poz">
+                    <p>{{ s.cleared }}</p>
+                </div>
+                {% endfor %}
+            </div>
+            <div class="row">
+                <div class="poz">
+                    <p>FC</p>
+                </div>
+                {% for s in stats %}
+                <div class="poz">
+                    <p>{{ s.fc }}</p>
+                </div>
+                {% endfor %}
+            </div>
+            <div class="row">
+                <div class="poz">
+                    <p>Phi</p>
+                </div>
+                {% for s in stats %}
+                <div class="poz">
+                    <p>{{ s.phi }}</p>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+<div class="b19">
+    {% if phi_songs %}
+    {% for song in phi_songs %}
+    {% if song %}
+    <div class="song phi_song">
+        <div class="ill-box">
+            <div class="num clip-box">
+                <p name="pvis">P{{ loop.index }}</p>
+            </div>
+            <div class="ill clip-box">
+                <img src="{{ song.illustration }}" alt="ill">
+            </div>
+            <div class="rank-{{ song.rank }} clip-box">
+                <div class="org">
+                    <p>{{ song.rank }}&ensp;{{ song.difficulty }}</p>
+                </div>
+                <div class="rel">
+                    <p>{{ song.rks }}</p>
+                </div>
+            </div>
+        </div>
+        <div class="info-{{ song.rank }}">
+            <div class="songname">
+                <p name="pvis">{{ song.song }}</p>
+            </div>
+            <div class="songinfo">
+                <div class="Rating">
+                    <img src="{{ song.rating_path }}" alt="{{ song.Rating }}">
+                </div>
+                <div class="chengji">
+                    <div class="score">
+                        <p>{{ song.score }}</p>
+                    </div>
+                    <div class="line"></div>
+                    <div class="acc-box">
+                        <div class="acc">
+                            <p>{{ song.acc }}%</p>
+                        </div>
+                        <div class="suggest suggest-kind-{{ song.suggest_type }}">
+                            <p>{{ song.suggest | safe }}</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% else %}
+    <div class="Nosignal">
+        <div class="border_corner border_corner_left_top"></div>
+        <div class="border_corner border_corner_right_top"></div>
+        <div class="border_corner border_corner_left_bottom"></div>
+        <div class="border_corner border_corner_right_bottom"></div>
+        <div class="line"></div>
+        <div class="timeout">
+            <p>TIME_OUT</p>
+        </div>
+        <div class="client">
+            <p>>>> PhigrOS Client Finding Phi.score</p>
+        </div>
+        <div class="sqrt"></div>
+    </div>
+    {% endif %}
+    {% endfor %}
+    {% endif %}
+
+    {% for song in b19_songs %}
+    {% if loop.index0 == divider_index %}
+    <div class="over_flow">
+        <div class="flow_line_box_l">
+            <div class="flow_line"></div>
+            <div class="flow_line"></div>
+            <div class="flow_line"></div>
+            <div class="flow_line"></div>
+            <div class="flow_line"></div>
+            <div class="flow_line"></div>
+        </div>
+        <p><i>OVER FLOW</i></p>
+        <div class="flow_line_box_r">
+            <div class="flow_line"></div>
+            <div class="flow_line"></div>
+            <div class="flow_line"></div>
+            <div class="flow_line"></div>
+            <div class="flow_line"></div>
+            <div class="flow_line"></div>
+        </div>
+    </div>
+    {% endif %}
+
+    <div class="song {{ song.song_class }}">
+        <div class="ill-box">
+            <div class="num clip-box">
+                <p name="pvis">#{{ song.num }}</p>
+            </div>
+            <div class="ill clip-box">
+                <img src="{{ song.illustration }}" alt="ill">
+            </div>
+            <div class="rank-{{ song.rank }} clip-box">
+                <div class="org">
+                    <p>{{ song.rank }}&ensp;{{ song.difficulty }}</p>
+                </div>
+                <div class="rel">
+                    <p>{{ song.rks }}</p>
+                </div>
+            </div>
+        </div>
+        <div class="info-{{ song.rank }}">
+            <div class="songname">
+                <p name="pvis">{{ song.song }}</p>
+            </div>
+            <div class="songinfo">
+                <div class="Rating">
+                    <img src="{{ song.rating_path }}" alt="{{ song.Rating }}">
+                </div>
+                <div class="chengji">
+                    <div class="score">
+                        <p>{{ song.score }}</p>
+                    </div>
+                    <div class="line"></div>
+                    <div class="acc-box">
+                        <div class="acc">
+                            <p>{{ song.acc }}%</p>
+                        </div>
+                        <div class="suggest suggest-kind-{{ song.suggest_type }}">
+                            <p>{{ song.suggest | safe }}</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+<div class="createdbox">
+    <div class="phi-plugin">
+        <p>phiTool</p>
+    </div>
+    <div class="ver">
+        <p>&ensp;v{{ version }}</p>
+    </div>
+</div>
+
+{% endblock %}

@@ -3,3 +3,5 @@ aiohttp==3.13.5
 pycryptodome==3.23.0
 unitypy==1.10.18
 qrcode==8.2
+playwright>=1.40.0
+jinja2>=3.1.0

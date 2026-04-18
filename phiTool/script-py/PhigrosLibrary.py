@@ -375,3 +375,15 @@ class B19Class:
         with Save(result) as save:
             gameRecord = save["gameRecord"]
         return parse_b27(gameRecord)
+
+    async def get_full_save(self, url):
+        """获取完整存档数据（包含 user/avatar 和 gameProgress）"""
+        async with self.client.get(url) as response:
+            result = await response.read()
+        with Save(result) as save:
+            data = {
+                "gameRecord": save["gameRecord"],
+                "gameProgress": save["gameProgress"],
+                "user": save["user"],
+            }
+        return data

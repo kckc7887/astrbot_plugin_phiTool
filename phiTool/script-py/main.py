@@ -186,7 +186,13 @@ def extract_metadata(apk_path, logger, config=None):
     run(apk_path, internal_logger, METADATA_DIR)
 
 def extract_resources(apk_path, logger, config=None):
-    from resource import run as resource_run
+    import importlib.util
+    resource_path = os.path.join(os.path.dirname(__file__), "resource.py")
+    spec = importlib.util.spec_from_file_location("phi_resource", resource_path)
+    resource_module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(resource_module)
+    resource_run = resource_module.run
+
     from log import init_console_logger
     
     internal_logger = init_console_logger()

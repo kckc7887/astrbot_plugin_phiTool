@@ -739,30 +739,50 @@ PhiTool 管理员命令帮助：
 
         difficulty_path = os.path.join(PLUGIN_DIR, "phiTool", "difficulty.tsv")
 
-        async with aiohttp.ClientSession() as session:
-            logger.debug(f"[phiTool] {get_msg('data_fetch_summary')}")
-            b19 = B19Class(session)
-            b19.read_difficulty(difficulty_path)
+        timeout = aiohttp.ClientTimeout(total=120, connect=60, sock_read=60)
+        connector = aiohttp.TCPConnector(
+            limit=5,
+            force_close=True,
+            enable_cleanup_closed=True,
+        )
+        max_retries = 3
 
-            summary = await b19.get_summary(session_token)
-            url = summary["url"]
+        for attempt in range(1, max_retries + 1):
+            try:
+                async with aiohttp.ClientSession(timeout=timeout, connector=connector) as session:
+                    logger.debug(f"[phiTool] {get_msg('data_fetch_summary')} (尝试 {attempt}/{max_retries})")
+                    b19 = B19Class(session)
+                    b19.read_difficulty(difficulty_path)
 
-            logger.debug(f"[phiTool] {get_msg('data_fetch_b27')}")
-            b27_data = await b19.get_b27(url)
+                    summary = await b19.get_summary(session_token)
+                    url = summary["url"]
 
-            logger.debug(f"[phiTool] {get_msg('data_fetch_player_id')}")
-            player_id = await b19.get_playerId(session_token)
+                    logger.debug(f"[phiTool] {get_msg('data_fetch_b27')}")
+                    b27_data = await b19.get_b27(url)
 
-            logger.debug(f"[phiTool] {get_msg('data_fetch_full_save')}")
-            full_save = await b19.get_full_save(url)
+                    logger.debug(f"[phiTool] {get_msg('data_fetch_player_id')}")
+                    player_id = await b19.get_playerId(session_token)
 
-            logger.info(f"[phiTool] {get_msg('data_all_fetched')}")
-            return {
-                "b27_data": b27_data,
-                "summary": summary,
-                "player_id": player_id,
-                "full_save": full_save,
-            }
+                    logger.debug(f"[phiTool] {get_msg('data_fetch_full_save')}")
+                    full_save = await b19.get_full_save(url)
+
+                    logger.info(f"[phiTool] {get_msg('data_all_fetched')}")
+                    return {
+                        "b27_data": b27_data,
+                        "summary": summary,
+                        "player_id": player_id,
+                        "full_save": full_save,
+                    }
+            except (aiohttp.ClientConnectionError, aiohttp.ClientOSError, asyncio.TimeoutError) as e:
+                if attempt < max_retries:
+                    wait_time = attempt * 3
+                    logger.warning(f"[phiTool] 网络请求失败，将在 {wait_time} 秒后重试 ({attempt}/{max_retries}): {e}")
+                    await asyncio.sleep(wait_time)
+                else:
+                    logger.error(f"[phiTool] 网络请求失败，已重试 {max_retries} 次: {e}")
+                    raise
+
+        return None
 
     def _get_illustration_blur_dir(self):
         sys.path.insert(0, os.path.join(PLUGIN_DIR, "phiTool", "script-py"))

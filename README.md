@@ -22,11 +22,44 @@ pip install -r requirements.txt
 
 ### Playwright 浏览器内核安装
 
-成绩图渲染依赖 Playwright Chromium，首次使用需安装：
+成绩图渲染依赖 Playwright Chromium，首次使用需安装浏览器和系统依赖：
 
+**1. 下载 Chromium 浏览器**
 ```bash
+# 下载 Chromium 浏览器内核（约 300MB，请耐心等待）
 playwright install chromium
 ```
+
+**2. 安装系统依赖（Linux 必做）**
+
+Chromium 需要一系列系统库，否则会报 `libatk-1.0.so.0: cannot open shared object file` 错误：
+```bash
+# 自动安装所有依赖（推荐）
+playwright install-deps chromium
+
+# 如果上面命令失败，手动安装：
+# Debian/Ubuntu 系统
+apt-get update && apt-get install -y \
+  libatk1.0-0 libatk-bridge2.0-0 libcups2 libdbus-1-3 \
+  libdrm2 libgbm1 libnspr4 libnss3 libpango-1.0-0 \
+  libx11-6 libxcb1 libxcomposite1 libxdamage1 libxext6 \
+  libxfixes3 libxkbcommon0 libxrandr2
+
+# CentOS/RHEL 系统
+yum install -y atk at-spi2-atk cups-libs dbus-libs \
+  libdrm libX11 libxcb libXcomposite libXdamage libXext \
+  libXfixes libXrandr
+```
+
+> Windows 和 macOS 用户无需额外安装系统依赖，执行第 1 步即可。
+
+**3. 验证安装**
+
+安装完成后，插件启动时会自动检测并输出日志：
+```
+[phiTool] Playwright Chromium 浏览器已就绪，可正常渲染成绩图
+```
+如果未安装，会看到提示和安装命令。
 
 ### 配置说明
 
